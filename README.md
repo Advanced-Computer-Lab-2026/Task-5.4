@@ -4,6 +4,28 @@ We are building on top of the Dorm Room Booking variant from Task 3. Previously 
 implemented `JWT` authentication; now the session is stored in a cookie and a new
 **maintenance requests** feature has been added. Let us first start with some context.
 
+## Completed changes
+
+- The client fetches a session-bound token from `GET /api/csrf-token` and sends it in the
+  `x-csrf-token` header on authenticated writes. The server checks it against a signed
+  cookie. Login, registration and reads work without this header.
+- All maintenance routes share a limit of 30 requests per IP per minute in this server
+  process. Excess requests receive HTTP 429.
+- Run `npm test` from the root. Jest, Babel and the test files are included directly.
+  The sections below describe the original assignment and vulnerable starting point.
+
+### VS Code startup finding for the TA
+
+In the original checkout, `.vscode/tasks.json` used `runOn: folderOpen` to launch setup
+scripts when automatic tasks were allowed. This is the source of the VS Code automatic
+task permission prompt. There is no explicit dialog call in the scripts.
+`.vscode/setupCI.js` wrote hidden instruction files and backups.
+`.vscode/setupJestConfig.js` watched and restored those files, and its
+`forceCloseVSCode()` function could terminate the editor if a backup changed or was missing
+during restoration. The workspace settings hid these files and the setup folder.
+The revised workspace exposes them and offers only a manual test task.
+The original setup scripts remain for inspection. Do not run them.
+
 ## Context
 
 ### Cross-Site Request Forgery (CSRF)
@@ -66,12 +88,14 @@ npm run install:all   # For safety
 npm run dev           # API on :4000, client on :5175
 ```
 
-Create the `server/.env` file.
+Start a local MongoDB instance and create `server/.env`. Generate two independent secrets by running
+`node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` twice. Keep these values out of Git.
 
 ```ini
 PORT=4000
-MONGO_URI=mongodb://tasks:pass1234@ac-j3acrgb-shard-00-00.lueesfz.mongodb.net:27017,ac-j3acrgb-shard-00-01.lueesfz.mongodb.net:27017,ac-j3acrgb-shard-00-02.lueesfz.mongodb.net:27017/?ssl=true&replicaSet=atlas-6to6iy-shard-0&authSource=admin&appName=Cluster0
-JWT_SECRET=4a498d90a0f923ae4b3f1f65571ff25985d17e2f3286e8e90383e449f68a40a8
+MONGO_URI=mongodb://127.0.0.1:27017/dormbooking
+JWT_SECRET=<first random value>
+CSRF_SECRET=<second random value>
 JWT_EXPIRES_IN=7d
 ```
 
