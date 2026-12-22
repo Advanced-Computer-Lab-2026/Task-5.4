@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import Joi from 'joi';
 import { User } from '../models/User.js';
@@ -13,7 +14,7 @@ function setAuthCookie(res, token) {
   res.cookie('token', token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: false, // true in production (HTTPS only)
+    secure: process.env.NODE_ENV === 'production',
     maxAge: COOKIE_MAX_AGE
   });
 }
@@ -67,6 +68,7 @@ export async function login(req, res, next) {
 // POST /api/auth/logout
 export async function logout(req, res) {
   res.clearCookie('token');
+  res.clearCookie('csrf');
   res.json({ ok: true });
 }
 
@@ -80,7 +82,11 @@ export async function me(req, res, next) {
 
 function signToken(user) {
   const payload = { id: user._id.toString(), name: user.name };
-  return jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || '7d' });
+  // Even two logins in the same second must have distinct sessions.
+  return jwt.sign(payload, process.env.JWT_SECRET, {
+    jwtid: randomUUID(),
+    expiresIn: process.env.JWT_EXPIRES_IN || '7d'
+  });
 }
 
 function publicUser(u) {
